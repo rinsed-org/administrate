@@ -33,8 +33,9 @@ code outside it is either a new patch (needs a row here, in the same PR) or a mi
 | 2 | Primary-key tiebreak when sorting — without it, lists sorted on a nullable / non-unique column repeat or lose rows between pages | `lib/administrate/order.rb` (+ upstream's docs and spec) | Upstream backport (`4ffbef35`, #2886), unmodified | First upstream release after 1.0.0 |
 | 3 | `search_exact` / `search_lower` / `search_skip_cast` field options — upstream's `LOWER(CAST(col AS CHAR(256))) LIKE '%x%'` cannot use an index; on emails / text messages / support-agent conversations that is a table scan per search | `lib/administrate/field/base.rb`, `field/deferred.rb`, `search.rb` | Rinsed | Upstream offers per-field control of the search predicate (nothing planned) |
 | 4 | `Search#attribute_types` reads the dashboard instance — the app's `BaseDashboard#attribute_types` adds types at runtime, which the `ATTRIBUTE_TYPES` constant misses | `lib/administrate/search.rb` | Rinsed (upstreamable) | Upstream does the same |
-| — | `kaminari` constraint relaxed to `>= 1.2.2, < 2` — the app locks 1.3.2, upstream says `~> 1.2.2` | `administrate.gemspec`, `Gemfile.lock` | Rinsed | Upstream admits kaminari 1.3 |
-| — | Security refresh of the dev lockfiles — nobody ships them, but Dependabot alerts on them count against our compliance SLAs. Gems are patch-level (Rails 8.0.5.2, rack 3.2.9) or minor where the fix needs it (nokogiri 1.19.7, loofah, addressable, …); yarn re-resolved in range. `resolutions` force minimist and csv-parse (reached only by sifter's CLI, never bundled) and minimatch (only stylelint's cache cleanup). The committed builds in `app/assets/builds` are **not** rebuilt | `Gemfile.lock`, `yarn.lock`, `package.json` (`resolutions`) | Rinsed | Next rebase onto an upstream release: take upstream's lockfiles and drop `resolutions` (upstream main no longer depends on sifter) |
+| — | `kaminari` constraint relaxed to `>= 1.2.2, < 2` — the app locks 1.3.2, upstream says `~> 1.2.2` | `administrate.gemspec` | Rinsed | Upstream admits kaminari 1.3 |
+| — | Upstream's `Gemfile.lock` and `yarn.lock` deleted — they pin upstream's own dev and test tools, which nothing Rinsed runs reads (the app resolves with its own lockfile and its image strips these; `rinsed-tests.yml` resolves without one), yet Dependabot alerts on them count against our compliance SLAs. Do not commit regenerated copies | `Gemfile.lock`, `yarn.lock` | Rinsed | Never. Each rebase onto an upstream release that edits them is a modify/delete conflict: resolve it with `git rm Gemfile.lock yarn.lock` |
+| — | `resolutions` in `package.json` force minimist and csv-parse (reached only by sifter's CLI, never bundled) and minimatch (only stylelint's cache cleanup) to patched versions, so `rinsed-tests.yml`'s unlocked `yarn install` never picks the vulnerable ones | `package.json` | Rinsed | Next rebase onto an upstream release: drop them (upstream main no longer depends on sifter) |
 
 Not gem code, but also carried: the review-bot workflows, this file, and `rinsed-tests.yml`, an added
 workflow that tests the app's Ruby / Rails (see [What CI covers](#what-ci-does-and-does-not-cover)).
@@ -160,14 +161,13 @@ see:
   without a lockfile. That keeps the fork's diff out of `Appraisals` / `gemfiles/`, at the price that a
   red build can come from a new release of an unrelated gem rather than from the PR. Check the failure
   before blaming the diff.
-- **Upstream's workflows are inherited byte-identical and still run.** `main.yml` (Tests) runs upstream's
-  own matrix, Ruby 3.0–3.4 on Rails 6.0–8.0, on every PR; a failure there on a combination the app does
-  not run is information, not a blocker. `lint.yml` runs standardrb, which Rinsed code must pass.
-  `codeql-analysis.yml` runs on PRs. `diff-check.yml` runs **on push only**, so it reports on the branch
-  after the fact, not on the PR. `bundle-audit.yml` audits upstream's frozen Rails 8.0.3 `Gemfile.lock`,
-  which nobody ships, so its failures are not about the PR. `dynamic-readme.yml` and
-  `dynamic-security.yml` exist but only trigger on pushes to `main`. Do not edit or delete any of these
-  files to silence them — see the follow-ups below.
+- **Upstream's workflows are inherited byte-identical but disabled** in the repo's Actions settings:
+  `main.yml` (Tests), `lint.yml`, `diff-check.yml`, `bundle-audit.yml` and `codeql-analysis.yml` cannot
+  run here (most need the lockfiles the fork deletes; CodeQL's default setup replaces the advanced
+  workflow), and `dynamic-readme.yml` / `dynamic-security.yml` are thoughtbot housekeeping. Do not edit or
+  delete these files: a deleted file turns every upstream edit to it into a modify/delete conflict on
+  rebase. A new upstream workflow arrives enabled on the next rebase; disable it in settings if it cannot
+  run here.
 - **JS and CSS are untested here** — and unpatched; see the no-asset-patches rule.
 - **The app is the real integration test.** Nothing here exercises the app's dashboards, view overrides or
   policies. A change to the public surface above should be validated against the app before it merges.
@@ -184,13 +184,5 @@ see:
 
 Not doable from a PR; listed so they are not forgotten.
 
-- **Repoint the default branch** away from `rinsed-v1` to `rinsed-v1.0.0`. Despite its name, `rinsed-v1`
-  is the *oldest* line (upstream 0.16.0), so new PRs currently target a dead branch by default — and
-  `pull_request_target` workflows run from the base branch, so they would not be reviewed by this file.
 - **Delete the fork's `v0.17.0` tag.** It points at the Rinsed squash commit `759ae1ae`, not at
   upstream's `v0.17.0` (`b49efe46`), so `git diff v0.17.0` in this repo hides nearly every old patch.
-- **Disable three inherited workflows in the repo's Actions settings**: `bundle-audit` (it audits
-  upstream's frozen Rails 8.0.3 lockfile, which nobody ships, so it would be red on every PR),
-  `dynamic-readme` and `dynamic-security` (thoughtbot housekeeping). Disable them in settings rather than
-  deleting the files: a deleted file turns every upstream edit to it into a modify/delete conflict on
-  rebase. Keep `lint`, `diff-check` and `codeql-analysis` enabled.

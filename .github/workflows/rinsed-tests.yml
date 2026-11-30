@@ -24,8 +24,8 @@ jobs:
       PGHOST: localhost
       PGUSER: administrate
       PGPASSWORD: administrate
-      # v1.0.0 ships no Rails 8.1 Appraisal and its Gemfile.lock pins Rails
-      # 8.0.3 / Ruby 3.4.6. The gemfile is derived at run time (see below)
+      # v1.0.0 ships no Rails 8.1 Appraisal, and the fork commits no lockfiles
+      # (see CODE_REVIEW.md). The gemfile is derived at run time (see below)
       # rather than committed, so the fork's diff against upstream stays out of
       # Appraisals/gemfiles and rebases onto a newer upstream stay conflict-free.
       BUNDLE_GEMFILE: gemfiles/rails81.gemfile
@@ -86,10 +86,9 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: '4.0'
+      # No `cache: yarn`: it needs a yarn.lock, and the fork commits none.
       - name: Set up JS
         uses: actions/setup-node@v6
-        with:
-          cache: yarn
       - name: Install Ruby dependencies
         run: bundle install
       - name: Install JS dependencies
