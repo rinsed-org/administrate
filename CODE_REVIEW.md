@@ -42,6 +42,13 @@ Upstream's own workflow files are left byte-identical so they never conflict on 
 test-app-only backport is carried for that workflow: `aa750464` (#2923), which makes the example app's
 docs pages render as HTML on Rails 8.1. It drops out at the first upstream release after 1.0.0.
 
+**TODO: remove the Chrome 158 test workaround.** `spec/support/rinsed_chrome_158_reset.rb` works around a
+Capybara bug: its Chrome `reset!` clears the browser with the origin `"*"`, which Chrome 158+ rejects, so every
+JS spec fails ([teamcapybara/capybara#2865](https://github.com/teamcapybara/capybara/issues/2865)). Delete the
+file once a Capybara release includes a fix (PRs #2867 / #2868 upstream). `rinsed-tests.yml` resolves gems
+without a lockfile, so the job picks up that release by itself. rinsed-web carries the same workaround in
+`spec/support/capybara.rb`.
+
 Things the old fork patched that are **deliberately not here** — do not reintroduce them in the fork;
 they now live in the app or are covered by upstream: selectize on custom fields, the bulk-select row-click
 guard, the `@_pundit_policy_scoped` flag, `HasMany#collection_partial`, the `helpers.label` i18n key
@@ -69,7 +76,8 @@ namespacing (all app-side), and public `Page::Form#dashboard` / `#attributes_for
 - **Mark every divergence in an upstream-owned file.** Wrap it in `# RINSED: <why>` … `# END RINSED` so
   the next rebase can find it. A change to an upstream file with no marker is a finding. Two things need
   no markers: unmodified backports, because the upstream commit is the record, and files that exist only
-  in the fork (everything under `spec/rinsed/`, `rinsed-tests.yml`, the review-bot workflows, this file),
+  in the fork (everything under `spec/rinsed/`, `spec/support/rinsed_*.rb`, `rinsed-tests.yml`, the
+  review-bot workflows, this file),
   because the whole file is Rinsed's and cannot conflict.
 - **Prefer additive over rewritten.** New behaviour is a new method with an upstream-compatible default,
   and the upstream line it replaces becomes a single call into it. `Field::Base.search_exact?` (default
